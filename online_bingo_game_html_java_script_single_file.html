@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Bingo — 1–75 (B I N G O) with Wallet & Bets</title>
+  <style>
+    :root{
+      --bg:#0f172a; /* slate-900 */
+      --panel:#111827; /* gray-900 */
+      --card:#111827;
+      --muted:#94a3b8; /* slate-400 */
+      --text:#e5e7eb; /* gray-200 */
+      --accent:#22c55e; /* green-500 */
+      --accent-2:#3b82f6; /* blue-500 */
+      --danger:#ef4444; /* red-500 */
+      --warning:#f59e0b; /* amber-500 */
+      --win:#a855f7; /* purple-500 */
+    }
+    *{ box-sizing:border-box; }
+    html, body{ height:100%; }
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color:var(--text); background:linear-gradient(120deg,#0b1226,#0f172a 40%,#0b1226);
+    }
+    .container{ max-width:1200px; margin:0 auto; padding:20px; }
+    header{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:14px; }
+    .brand{ display:flex; align-items:center; gap:10px; }
+    .logo{
+      width:40px; height:40px; border-radius:12px; background:radial-gradient(circle at 30% 30%, #22c55e, #3b82f6 60%, #0ea5e9 100%);
+      box-shadow:0 8px 24px rgba(0,0,0,.35), inset 0 0 30px rgba(255,255,255,.15);
+    }
+    h1{ font-size:20px; margin:0; letter-spacing:.5px; }
+    .clock{ font-variant-numeric: tabular-nums; color:#cbd5e1; }
+
+    .grid{
+      display:grid; grid-template-columns: 1.2fr 1fr; gap:16px;
+    }
+    @media (max-width: 980px){ .grid{ grid-template-columns: 1fr; } }
+
+    .panel{ background:rgba(17,24,39,.75); border:1px solid rgba(148,163,184,.12); border-radius:16px; padding:16px; backdrop-filter: blur(6px); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+    .panel h2{ font-size:16px; margin:0 0 10px 0; color:#e2e8f0; }
+    .row{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    .row > *{ flex:1 1 auto; }
+    label{ font-size:12px; color:var(--muted); }
+    input, select, button{
+      width:100%; padding:10px 12px; border-radius:12px; border:1px solid rgba(148,163,184,.2); background:#0b1220; color:var(--text);
+    }
+    input[type=number]{ font-variant-numeric: tabular-nums; }
+    button{ cursor:pointer; transition:.2s transform, .2s filter, .2s background; }
+    button:hover{ transform: translateY(-1px); filter:brightness(1.05); }
+    .btn{ background:linear-gradient(180deg, #1f2937, #111827); }
+    .btn.accent{ background:linear-gradient(180deg, #22c55e, #16a34a); border:none; color:#052e16; font-weight:700; }
+    .btn.primary{ background:linear-gradient(180deg, #3b82f6, #2563eb); border:none; }
+    .btn.warn{ background:linear-gradient(180deg, #f59e0b, #d97706); border:none; color:#231c07; font-weight:700; }
+    .btn.ghost{ background:transparent; border:1px dashed rgba(148,163,184,.25); }
+
+    .stats{ display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+    @media (max-width: 640px){ .stats{ grid-template-columns: repeat(2, 1fr);} }
+    .stat{
+      background:rgba(2,6,23,.6); border:1px solid rgba(148,163,184,.12); border-radius:16px; padding:12px; text-align:center;
+    }
+    .stat .k{ font-size:22px; font-variant-numeric: tabular-nums; }
+    .stat .label{ color:var(--muted); font-size:11px; margin-top:4px; }
+
+    .bingo-wrap{ display:grid; grid-template-columns: auto 1fr; gap:16px; align-items:start; }
+    @media (max-width: 980px){ .bingo-wrap{ grid-template-columns: 1fr; } }
+
+    .board{ user-select:none; background: radial-gradient(1200px 300px at 10% 0%, rgba(59,130,246,.08), transparent 60%), rgba(2,6,23,.5); border:1px solid rgba(148,163,184,.12); border-radius:18px; padding:12px; }
+    .cols{ display:grid; grid-template-columns: repeat(5, 1fr); gap:8px; }
+    .col-head{ text-align:center; font-weight:800; letter-spacing:1.5px; padding:8px; border-radius:12px; background:rgba(148,163,184,.08); border:1px solid rgba(148,163,184,.18); }
+    .cells{ display:grid; grid-template-columns: repeat(5, 1fr); gap:8px; margin-top:8px; }
+    .cell{
+      aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; border-radius:12px; border:1px solid rgba(148,163,184,.2);
+      background:linear-gradient(180deg, rgba(17,24,39,.9), rgba(2,6,23,.9)); font-size:20px; font-weight:700; position:relative;
+    }
+    .cell.free{ background:linear-gradient(180deg, rgba(168,85,247,.35), rgba(59,130,246,.2)); border-color: rgba(168,85,247,.6); }
+    .cell.marked{ background:linear-gradient(180deg, rgba(34,197,94,.45), rgba(16,185,129,.25)); border-color: rgba(34,197,94,.8); box-shadow: inset 0 0 0 2px rgba(34,197,94,.25); }
+    .cell.disabled{ opacity:.45; filter:grayscale(.2); cursor:not-allowed; }
+
+    .draws{ display:flex; flex-wrap:wrap; gap:8px; max-height:150px; overflow:auto; padding:6px; border-radius:12px; border:1px dashed rgba(148,163,184,.2); background:rgba(2,6,23,.35); }
+    .ball{ padding:6px 10px; border-radius:999px; font-variant-numeric: tabular-nums; background:rgba(148,163,184,.15); border:1px solid rgba(148,163,184,.25); }
+    .ball.latest{ background:linear-gradient(180deg, #93c5fd, #60a5fa); color:#0b1220; font-weight:900; }
+
+    .notice{ font-size:12px; color:#cbd5e1; }
+    .winner{ background:linear-gradient(135deg, rgba(168,85,247,.15), rgba(59,130,246,.08)); border:1px solid rgba(168,85,247,.35); border-radius:14px; padding:10px; }
+    .muted{ color:var(--muted); }
+    .divider{ height:1px; background:linear-gradient(90deg, transparent, rgba(148,163,184,.2), transparent); margin:12px 0; }
+
+    .flex{ display:flex; gap:12px; align-items:center; }
+    .between{ justify-content:space-between; }
+    .mt8{ margin-top:8px; }
+    .mt12{ margin-top:12px; }
+    .mt16{ margin-top:16px; }
+    .mt20{ margin-top:20px; }
+    .small{ font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <h1>Online Bingo — 1–75 • Wallet & Prize Pool</h1>
+      </div>
+      <div class="clock" id="clock">--:--:--</div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: Controls & Info -->
+      <section class="panel">
+        <h2>Player & Wallet</h2>
+        <div class="row">
+          <div>
+            <label for="playerName">Display name</label>
+            <input id="playerName" placeholder="Your name" value="You" />
+          </div>
+          <div>
+            <label for="uniqueNumber">Your unique number (1–75)</label>
+            <input id="uniqueNumber" type="number" min="1" max="75" value="7" />
+          </div>
+        </div>
+        <div class="row mt12">
+          <div>
+            <label for="depositAmount">Deposit to wallet (fee 20% per round)</label>
+            <input id="depositAmount" type="number" min="1" step="1" value="100" />
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <button id="depositBtn" class="btn accent">Deposit</button>
+          </div>
+        </div>
+        <div class="stats mt12">
+          <div class="stat">
+            <div class="k" id="wallet">0</div>
+            <div class="label">Wallet balance</div>
+          </div>
+          <div class="stat">
+            <div class="k" id="reserved">0</div>
+            <div class="label">Your reserved (this round)</div>
+          </div>
+          <div class="stat">
+            <div class="k" id="house">0</div>
+            <div class="label">House fee collected</div>
+          </div>
+          <div class="stat">
+            <div class="k" id="pool">0</div>
+            <div class="label">Prize pool (current round)</div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <h2>Lobby & Round Settings</h2>
+        <div class="row">
+          <div>
+            <label for="playersCount">Players in round (10–75)</label>
+            <input id="playersCount" type="number" min="10" max="75" value="12" />
+          </div>
+          <div>
+            <label for="stake">Your stake for this round</label>
+            <input id="stake" type="number" min="1" value="20" />
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <button id="joinBtn" class="btn primary">Join Round</button>
+          </div>
+        </div>
+        <div class="row mt12">
+          <div>
+            <label>Auto-daub (mark numbers automatically)</label>
+            <select id="autoDaub">
+              <option value="on" selected>On</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <button id="startNow" class="btn warn">Start Now (demo)</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="flex between">
+          <div class="small">Next game starts: <span id="nextStart">--:--</span></div>
+          <div class="small">Time left in round: <span id="timeLeft">--:--</span></div>
+        </div>
+
+        <div class="winner mt12" id="winnerBox" style="display:none"></div>
+      </section>
+
+      <!-- RIGHT: Board & Draws -->
+      <section class="panel">
+        <h2>Bingo Board (B I N G O)</h2>
+        <div class="bingo-wrap">
+          <div class="board">
+            <div class="cols">
+              <div class="col-head">B</div>
+              <div class="col-head">I</div>
+              <div class="col-head">N</div>
+              <div class="col-head">G</div>
+              <div class="col-head">O</div>
+            </div>
+            <div class="cells" id="cells"></div>
+            <div class="notice mt8">Click cells to mark them. Center is FREE.</div>
+          </div>
+          <div>
+            <div class="flex between"><div class="small">Latest draw:</div><div class="small">Round status: <span id="roundStatus" class="muted">Idle</span></div></div>
+            <div class="stats mt8">
+              <div class="stat"><div class="k" id="latestBall">—</div><div class="label">Ball</div></div>
+              <div class="stat"><div class="k" id="drawCount">0</div><div class="label">Draws</div></div>
+              <div class="stat"><div class="k" id="playersLive">0</div><div class="label">Players</div></div>
+              <div class="stat"><div class="k" id="bingoCalls">0</div><div class="label">BINGO calls</div></div>
+            </div>
+            <div class="draws mt12" id="draws"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ———————————————— Utilities
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    const fmt = n => new Intl.NumberFormat().format(n);
+
+    // ———————————————— Bingo Helpers
+    function rng(min, max){ return Math.floor(Math.random()*(max-min+1))+min; }
+    function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+
+    function makeCard(){
+      const cols = [
+        shuffle(Array.from({length:15},(_,i)=>i+1)).slice(0,5),       // B 1-15
+        shuffle(Array.from({length:15},(_,i)=>i+16)).slice(0,5),      // I 16-30
+        shuffle(Array.from({length:15},(_,i)=>i+31)).slice(0,5),      // N 31-45
+        shuffle(Array.from({length:15},(_,i)=>i+46)).slice(0,5),      // G 46-60
+        shuffle(Array.from({length:15},(_,i)=>i+61)).slice(0,5)       // O 61-75
+      ];
+      // make center free
+      cols[2][2] = 'FREE';
+      // Transpose to rows
+      const rows = Array.from({length:5}, (_,r)=> cols.map(c=>c[r]));
+      return rows; // 5x5
+    }
+
+    function renderCard(container, card){
+      container.innerHTML = '';
+      card.forEach((row, r)=>{
+        row.forEach((val, c)=>{
+          const div = document.createElement('div');
+          div.className = 'cell' + (val==='FREE' ? ' free marked' : '');
+          div.dataset.r = r; div.dataset.c = c;
+          div.textContent = val==='FREE' ? '★' : val;
+          div.addEventListener('click', ()=>{
+            if(div.classList.contains('disabled')) return;
+            if(val==='FREE'){ return; }
+            div.classList.toggle('marked');
+            checkBingo('you');
+          });
+          container.appendChild(div);
+        });
+      });
+    }
+
+    function cellAt(r,c){ return $(`.cell[data-r="${r}"][data-c="${c}"]`); }
+
+    function getMarkedMatrix(card){
+      // Build boolean matrix (FREE counts as marked)
+      const m = Array.from({length:5},()=>Array(5).fill(false));
+      for(let r=0;r<5;r++){
+        for(let c=0;c<5;c++){
+          const val = card[r][c];
+          if(val==='FREE'){ m[r][c]=true; continue; }
+          const cell = cellAt(r,c);
+          m[r][c] = cell.classList.contains('marked');
+        }
+      }
+      return m;
+    }
+
+    function isBingo(marked){
+      // rows
+      for(let r=0;r<5;r++) if(marked[r].every(Boolean)) return true;
+      // cols
+      for(let c=0;c<5;c++) if([0,1,2,3,4].every(r=>marked[r][c])) return true;
+      // diagonals
+      if([0,1,2,3,4].every(i=>marked[i][i])) return true;
+      if([0,1,2,3,4].every(i=>marked[i][4-i])) return true;
+      return false;
+    }
+
+    // ———————————————— Game State
+    const state = {
+      wallet: 0,
+      reserved: 0,
+      house: 0,
+      pool: 0,
+      you: { name: 'You', unique: 7, card: makeCard(), autoDaub: true, inRound: false, stake: 0, bingo:false },
+      bots: [],
+      round: {
+        status: 'idle', // idle | lobby | running | closed
+        draws: [],
+        bag: [],
+        latest: null,
+        startAt: null,
+        endAt: null,
+        players: 0,
+        bingos: [],
+        timerHandle: null,
+      }
+    };
+
+    // ———————————————— UI Binding
+    function updateHUD(){
+      $('#wallet').textContent = fmt(state.wallet);
+      $('#reserved').textContent = fmt(state.reserved);
+      $('#house').textContent = fmt(state.house);
+      $('#pool').textContent = fmt(state.pool);
+      $('#playersLive').textContent = fmt(state.round.players);
+      $('#drawCount').textContent = fmt(state.round.draws.length);
+      $('#latestBall').textContent = state.round.latest ?? '—';
+      $('#bingoCalls').textContent = fmt(state.round.bingos.length);
+      $('#roundStatus').textContent = state.round.status[0].toUpperCase()+state.round.status.slice(1);
+    }
+
+    function setWinnerText(html){
+      const box = $('#winnerBox');
+      box.innerHTML = html; box.style.display = 'block';
+    }
+    function clearWinner(){ const box = $('#winnerBox'); box.innerHTML = ''; box.style.display='none'; }
+
+    function resetRoundVars(){
+      state.round.draws = []; state.round.bag = shuffle(Array.from({length:75},(_,i)=>i+1));
+      state.round.latest = null; state.round.bingos = []; state.round.players = 0;
+      state.round.status = 'lobby'; state.you.bingo=false;
+      // enable board
+      $$('#cells .cell').forEach(cell=>cell.classList.remove('disabled','marked'));
+      // re-mark FREE
+      cellAt(2,2).classList.add('free','marked');
+      clearWinner(); updateHUD();
+      $('#draws').innerHTML = '';
+    }
+
+    function alignToNextMinute(){
+      const now = new Date();
+      const msToNext = 60000 - (now.getSeconds()*1000 + now.getMilliseconds());
+      return Date.now() + msToNext;
+    }
+
+    function scheduleNextRound(align=true){
+      resetRoundVars();
+      const start = align ? alignToNextMinute() : Date.now()+2000;
+      const end = start + 3*60*1000; // 3 minutes
+      state.round.startAt = start; state.round.endAt = end;
+      $('#nextStart').textContent = new Date(start).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+      updateHUD();
+    }
+
+    function tickClock(){
+      $('#clock').textContent = new Date().toLocaleTimeString();
+      // time left
+      const now = Date.now();
+      if(state.round.status==='lobby'){
+        $('#timeLeft').textContent = '—';
+        if(now >= state.round.startAt){
+          startRound();
+        }
+      } else if(state.round.status==='running'){
+        const remain = Math.max(0, state.round.endAt - now);
+        const mm = Math.floor(remain/60000).toString().padStart(2,'0');
+        const ss = Math.floor((remain%60000)/1000).toString().padStart(2,'0');
+        $('#timeLeft').textContent = `${mm}:${ss}`;
+        if(remain<=0){
+          closeRound('time');
+        }
+      } else {
+        $('#timeLeft').textContent = '—';
+      }
+    }
+    setInterval(tickClock, 200);
+
+    // ———————————————— Wallet & Joining
+    $('#depositBtn').addEventListener('click', ()=>{
+      const amt = Math.max(0, Math.floor(Number($('#depositAmount').value||0)));
+      if(!amt) return alert('Enter a positive deposit amount.');
+      state.wallet += amt;
+      updateHUD();
+    });
+
+    $('#joinBtn').addEventListener('click', ()=>{
+      const stake = Math.max(1, Math.floor(Number($('#stake').value||0)));
+      if(state.you.inRound) return alert('Already joined this round.');
+      if(state.round.status!=='lobby') return alert('Joining is only allowed in the lobby before the round starts.');
+      if(state.wallet < stake) return alert('Insufficient wallet balance for this stake.');
+
+      // Reserve stake: 20% fee, 80% to pool
+      const fee = Math.floor(stake * 0.20);
+      const toPool = stake - fee;
+      state.wallet -= stake;
+      state.reserved += stake; // track your reserved for this round
+      state.house += fee;
+      state.pool += toPool;
+      state.you.inRound = true;
+      state.you.stake = stake;
+      state.you.name = $('#playerName').value.trim() || 'You';
+      state.you.unique = Math.min(75, Math.max(1, Math.floor(Number($('#uniqueNumber').value||1))));
+      state.you.autoDaub = $('#autoDaub').value === 'on';
+
+      // Build bots (simulate between 9 and 74 bots so total 10–75)
+      const targetPlayers = Math.min(75, Math.max(10, Math.floor(Number($('#playersCount').value||10))));
+      const botsNeeded = Math.max(0, targetPlayers-1);
+      state.bots = makeBots(botsNeeded, state.you.unique);
+
+      // Each bot pays random stake, 20% fee to house, 80% to pool
+      state.bots.forEach(b=>{
+        const feeB = Math.floor(b.stake * 0.20);
+        const toPoolB = b.stake - feeB;
+        state.house += feeB; state.pool += toPoolB;
+      });
+      state.round.players = 1 + state.bots.length;
+      updateHUD();
+      alert(`Joined! ${state.round.players} players will play this round.`);
+    });
+
+    function makeBots(n, takenNumber){
+      const nums = shuffle(Array.from({length:75},(_,i)=>i+1).filter(x=>x!==takenNumber)).slice(0,n);
+      return Array.from({length:n}, (_,i)=>({
+        id: i+1,
+        name: `Bot ${i+1}`,
+        unique: nums[i],
+        card: makeCard(),
+        stake: rng(5, 50), // different bet amounts per bot
+        bingo:false
+      }));
+    }
+
+    // ———————————————— Round Lifecycle
+    function startRound(){
+      if(state.round.status!=='lobby') return;
+      state.round.status='running'; updateHUD(); $('#draws').innerHTML='';
+
+      // Disable board if user not in round
+      if(!state.you.inRound){ $$('#cells .cell').forEach(c=>c.classList.add('disabled')); }
+      else { $$('#cells .cell').forEach(c=>c.classList.remove('disabled')); }
+
+      drawLoop();
+    }
+
+    function drawLoop(){
+      if(state.round.status!=='running') return;
+      if(state.round.bag.length===0) state.round.bag = shuffle(Array.from({length:75},(_,i)=>i+1));
+
+      // Draw next ball every ~3 seconds (faster near end)
+      const now = Date.now();
+      const delay = Math.min(4000, Math.max(1200, (state.round.endAt - now)/30));
+      drawBall();
+      state.round.timerHandle = setTimeout(drawLoop, delay);
+    }
+
+    function drawBall(){
+      if(state.round.status!=='running') return;
+      const ball = state.round.bag.pop();
+      state.round.latest = ball; state.round.draws.push(ball);
+
+      // Update UI
+      const lab = document.createElement('span'); lab.className='ball latest'; lab.textContent = ball; $('#draws').prepend(lab);
+      // demote previous latest
+      const prev = $('#draws .ball.latest:nth-child(2)'); if(prev) prev.classList.remove('latest');
+      updateHUD();
+
+      // Auto-daub user
+      if(state.you.inRound && state.you.autoDaub){
+        autoDaubOnBoard(state.you.card, ball, 'you');
+      }
+      // Bots auto-daub
+      state.bots.forEach(b=> autoDaubOnBoard(b.card, ball, b.name));
+
+      // Check winners after this ball
+      checkBingo('all');
+    }
+
+    function valAt(card, r, c){ return card[r][c]; }
+
+    function autoDaubOnBoard(card, ball, who){
+      for(let r=0;r<5;r++){
+        for(let c=0;c<5;c++){
+          const v = card[r][c];
+          if(v==='FREE') continue;
+          if(v===ball){
+            if(who==='you'){
+              const cell = cellAt(r,c);
+              if(cell) cell.classList.add('marked');
+            } else {
+              // bot marks internally
+              if(!card._marks) card._marks = Array.from({length:5},()=>Array(5).fill(false));
+              card._marks[r][c] = true;
+              card._marks[2][2] = true; // free
+            }
+          }
+        }
+      }
+    }
+
+    function botHasBingo(bot){
+      const m = bot.card._marks || Array.from({length:5},()=>Array(5).fill(false));
+      m[2][2] = true; // free
+      // rows
+      for(let r=0;r<5;r++) if(m[r].every(Boolean)) return true;
+      // cols
+      for(let c=0;c<5;c++) if([0,1,2,3,4].every(r=>m[r][c])) return true;
+      // diags
+      if([0,1,2,3,4].every(i=>m[i][i])) return true;
+      if([0,1,2,3,4].every(i=>m[i][4-i])) return true;
+      return false;
+    }
+
+    function checkBingo(scope){
+      if(state.round.status!=='running') return;
+
+      const bingos = [];
+      // You
+      if(scope==='you' || scope==='all'){
+        if(state.you.inRound){
+          const marked = getMarkedMatrix(state.you.card);
+          if(isBingo(marked)){ bingos.push({who:'you', name: state.you.name}); }
+        }
+      }
+      // Bots
+      if(scope==='all'){
+        state.bots.forEach(b=>{ if(botHasBingo(b)) bingos.push({who:'bot', name:b.name}); });
+      }
+
+      if(bingos.length){
+        state.round.bingos.push(...bingos);
+        // Close the round immediately (first ball with winners)
+        closeRound('bingo');
+      }
+      updateHUD();
+    }
+
+    function closeRound(reason){
+      if(state.round.status!=='running') return;
+      state.round.status = 'closed';
+      clearTimeout(state.round.timerHandle);
+
+      // Determine winners:
+      let winners = [];
+      if(reason==='bingo' && state.round.bingos.length){
+        // first call(s) in this draw are winners — could be multiple
+        winners = state.round.bingos.map(b=>b.name);
+      }
+
+      // Payout logic
+      let summaryHTML = '';
+      if(winners.length){
+        const share = Math.floor(state.pool / winners.length);
+        if(winners.includes(state.you.name)){
+          state.wallet += share;
+        }
+        summaryHTML = `<strong>Winners:</strong> ${winners.join(', ')}<br>Prize pool: <strong>${fmt(state.pool)}</strong> → each gets <strong>${fmt(share)}</strong>`;
+      } else {
+        summaryHTML = `No winners before time expired. Prize pool <strong>${fmt(state.pool)}</strong> is not paid out.`;
+      }
+
+      // If player failed to act (not in round or no bingo by time), it's a loss per rules
+      if(!winners.includes(state.you.name)){
+        // user loses reserved stake (already moved to house/pool at join time)
+      }
+
+      // Lock the board
+      $$('#cells .cell').forEach(c=>c.classList.add('disabled'));
+
+      // Reset round pot/reserved
+      state.reserved = 0; state.pool = 0; state.you.inRound=false; state.you.stake=0;
+
+      setWinnerText(`Round closed (${reason}).<br>${summaryHTML}`);
+      updateHUD();
+
+      // Schedule the next round aligned to the next minute
+      scheduleNextRound(true);
+    }
+
+    // ———————————————— Manual Start (demo)
+    $('#startNow').addEventListener('click', ()=>{
+      // start a new round in ~2s regardless of minute alignment
+      scheduleNextRound(false);
+    });
+
+    // ———————————————— Initial Setup
+    function init(){
+      state.you.card = makeCard();
+      renderCard($('#cells'), state.you.card);
+      scheduleNextRound(true);
+      updateHUD();
+    }
+    init();
+
+  </script>
+</body>
+</html>
